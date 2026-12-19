@@ -694,11 +694,11 @@ def add_quotation_header(pdf, annexure_text, quotation_text):
     pdf.cell(0, 8, annexure_text, ln=True, align="C")
     pdf.set_font(pdf.default_font, "BU", 12)
     pdf.cell(0, 6, quotation_text, ln=True, align="C")
-    pdf.ln(8)
+    pdf.ln(5)
 
 def add_page_two_commercials(pdf, data):
     pdf.add_page()
-    pdf.ln(10)
+    pdf.ln(6)
     # Use dynamic header function
     annexure_text = data.get('annexure_text', 'Annexure I - Commercials')
     quotation_title = data.get('quotation_title', 'Quotation for Adobe Software')
@@ -773,7 +773,7 @@ def add_page_two_commercials(pdf, data):
         
         # Calculate how many lines the description will take
         desc_lines = pdf.multi_cell(col_widths[0], 5, desc, border=0, split_only=True)
-        desc_height = max(len(desc_lines) * 6, 6)
+        desc_height = max(len(desc_lines) * 5, 6)
         
         # Move to next page cleanly BEFORE splitting a row across pages
         if pdf.get_y() + desc_height > max_content_y:
@@ -788,7 +788,7 @@ def add_page_two_commercials(pdf, data):
         if has_special_price:
             # --- 7-column layout (with Special Price) ---
             if len(desc_lines) > 1:
-                pdf.multi_cell(col_widths[0], 6, desc, border=1)
+                pdf.multi_cell(col_widths[0], 5, desc, border=1)
                 current_y = pdf.get_y()
                 row_height = max(current_y - start_y, desc_height)
                 pdf.set_xy(pdf.l_margin + col_widths[0], start_y)
@@ -811,7 +811,7 @@ def add_page_two_commercials(pdf, data):
         else:
             # --- 6-column layout (original, no Special Price) ---
             if len(desc_lines) > 1:
-                pdf.multi_cell(col_widths[0], 6, desc, border=1)
+                pdf.multi_cell(col_widths[0], 5, desc, border=1)
                 current_y = pdf.get_y()
                 row_height = max(current_y - start_y, desc_height)
                 pdf.set_xy(pdf.l_margin + col_widths[0], start_y)
@@ -850,7 +850,7 @@ def add_page_two_commercials(pdf, data):
     pdf.set_font(pdf.default_font, "B", 10)
     pdf.cell(summary_width, 7, "Final Amount to be Paid", border=1, align="R")
     pdf.cell(last_col_width, 7, f"{grand_total:,.2f}", border=1, align="R")
-    pdf.ln(10)
+    pdf.ln(5)
 
     # --- Enhanced Box for Terms & Conditions and Bank Details ---
     # Terms & Conditions with first 6 terms in bold
@@ -888,9 +888,9 @@ def add_page_two_commercials(pdf, data):
     box_width = sum(col_widths)
     col1_width = box_width * 0.62  # 62% for Terms
     col2_width = box_width * 0.38  # 38% for Bank Details
-    padding = 2.5
-    line_height = 4
-    header_height_box = 6
+    padding = 2
+    line_height = 3.8
+    header_height_box = 5.5
 
     # Measure Terms column height using exact drawing fonts/widths
     terms_content_height = 0
@@ -923,7 +923,7 @@ def add_page_two_commercials(pdf, data):
     # Exact signature height: Yours Truly (5) + For CM INFOTECH (5) + stamp area (22 or 8) + 4 lines x 4 (16)
     has_stamp = bool(data.get('stamp_path') and os.path.exists(data['stamp_path']))
     signature_height = 5 + 5 + (22 if has_stamp else 8) + 16
-    bank_signature_gap = 6
+    bank_signature_gap = 3.5
 
     terms_height = padding + header_height_box + terms_content_height + padding
     bank_total_height = padding + header_height_box + bank_items_height + bank_signature_gap + signature_height + padding

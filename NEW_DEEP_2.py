@@ -711,38 +711,46 @@ def add_page_two_commercials(pdf, data):
     if has_special_price:
         # WITH Special Price column (7 columns like img 2)
         col_widths = [60, 22, 22, 22, 22, 15, 22]
-        headers = ["Description", "Basic Price", "Special Price", "GST Tax\n@ 18%", "Per Unit\nPrice", "Qty.", "Total\n(INR)"]
+        headers = ["Description", "Regular\nPrice", "Special Price", "GST Tax\n@ 18%", "Per Unit\nPrice", "Qty.", "Total\n(INR)"]
     else:
         # Original format WITHOUT Special Price column (6 columns like img 1)
         col_widths = [70, 25, 25, 25, 15, 25]
-        headers = ["Description", "Basic Price", "GST Tax @ 18%", "Per Unit Price", "Qty.", "Total"]
+        headers = ["Description", "Regular Price", "GST Tax @ 18%", "Per Unit Price", "Qty.", "Total"]
     
-    # Table Header - use multi_cell for proper multi-line header rendering
-    pdf.set_fill_color(220, 220, 220)
-    pdf.set_font(pdf.default_font, "B", 10)
-    header_height = 12  # Fixed height for header row
-    header_y = pdf.get_y()
-    header_x = pdf.l_margin
-    for width, header in zip(col_widths, headers):
-        x_pos = header_x
-        # Draw filled bordered rectangle for each header cell
-        pdf.rect(x_pos, header_y, width, header_height, 'D')
+    # Keep content cleanly above the footer (footer starts at pdf.h - 12)
+    max_content_y = pdf.h - 18
+
+    def draw_table_header():
+        """Draw the commercials table header (reused on continuation pages)."""
         pdf.set_fill_color(220, 220, 220)
-        pdf.rect(x_pos, header_y, width, header_height, 'F')
-        pdf.rect(x_pos, header_y, width, header_height, 'D')
-        # Center text vertically and horizontally
-        lines = header.split('\n')
-        line_h = 4
-        total_text_h = len(lines) * line_h
-        start_text_y = header_y + (header_height - total_text_h) / 2
-        for li, line in enumerate(lines):
-            pdf.set_xy(x_pos, start_text_y + li * line_h)
-            pdf.cell(width, line_h, line, border=0, align="C")
-        header_x += width
-    pdf.set_xy(pdf.l_margin, header_y + header_height)
+        pdf.set_text_color(0, 0, 0)
+        pdf.set_font(pdf.default_font, "B", 10)
+        header_height = 12  # Fixed height for header row
+        header_y = pdf.get_y()
+        header_x = pdf.l_margin
+        for width, header in zip(col_widths, headers):
+            x_pos = header_x
+            # Draw filled bordered rectangle for each header cell
+            pdf.set_fill_color(220, 220, 220)
+            pdf.rect(x_pos, header_y, width, header_height, 'F')
+            pdf.rect(x_pos, header_y, width, header_height, 'D')
+            # Center text vertically and horizontally
+            lines = header.split('\n')
+            line_h = 4
+            total_text_h = len(lines) * line_h
+            start_text_y = header_y + (header_height - total_text_h) / 2
+            for li, line in enumerate(lines):
+                pdf.set_xy(x_pos, start_text_y + li * line_h)
+                pdf.cell(width, line_h, line, border=0, align="C")
+            header_x += width
+        pdf.set_xy(pdf.l_margin, header_y + header_height)
+        pdf.set_font(pdf.default_font, "", 10)
+
+    # Table Header - use multi_cell for proper multi-line header rendering
+    draw_table_header()
     
     # Table Rows
-    pdf.set_font(pdf.default_font, "", 12)
+    pdf.set_font(pdf.default_font, "", 10)
     grand_total_unrounded = 0.0
     
     for product in data["products"]:
@@ -759,9 +767,6 @@ def add_page_two_commercials(pdf, data):
         total = per_unit_price * qty
         grand_total_unrounded += total
         
-        # Get current position
-        start_y = pdf.get_y()
-        
         # Description cell (with proper text wrapping)
         desc = product["name"]
         pdf.set_font(pdf.default_font, "", 10)
@@ -770,7 +775,14 @@ def add_page_two_commercials(pdf, data):
         desc_lines = pdf.multi_cell(col_widths[0], 5, desc, border=0, split_only=True)
         desc_height = max(len(desc_lines) * 6, 6)
         
-        # Set position for description
+        # Move to next page cleanly BEFORE splitting a row across pages
+        if pdf.get_y() + desc_height > max_content_y:
+            pdf.add_page()
+            pdf.set_y(30)
+            draw_table_header()
+        
+        # Get current position (after any page break)
+        start_y = pdf.get_y()
         pdf.set_xy(pdf.l_margin, start_y)
         
         if has_special_price:
@@ -778,13 +790,14 @@ def add_page_two_commercials(pdf, data):
             if len(desc_lines) > 1:
                 pdf.multi_cell(col_widths[0], 6, desc, border=1)
                 current_y = pdf.get_y()
+                row_height = max(current_y - start_y, desc_height)
                 pdf.set_xy(pdf.l_margin + col_widths[0], start_y)
-                pdf.cell(col_widths[1], desc_height, f"{basic_price:,.2f}", border=1, align="R")
-                pdf.cell(col_widths[2], desc_height, f"{special_price:,.2f}" if use_sp else "", border=1, align="R")
-                pdf.cell(col_widths[3], desc_height, f"{gst_amount:,.2f}", border=1, align="R")
-                pdf.cell(col_widths[4], desc_height, f"{per_unit_price:,.2f}", border=1, align="R")
-                pdf.cell(col_widths[5], desc_height, f"{qty:.2f}", border=1, align="C")
-                pdf.cell(col_widths[6], desc_height, f"{total:,.2f}", border=1, align="R")
+                pdf.cell(col_widths[1], row_height, f"{basic_price:,.2f}", border=1, align="R")
+                pdf.cell(col_widths[2], row_height, f"{special_price:,.2f}" if use_sp else "", border=1, align="R")
+                pdf.cell(col_widths[3], row_height, f"{gst_amount:,.2f}", border=1, align="R")
+                pdf.cell(col_widths[4], row_height, f"{per_unit_price:,.2f}", border=1, align="R")
+                pdf.cell(col_widths[5], row_height, f"{qty:.2f}", border=1, align="C")
+                pdf.cell(col_widths[6], row_height, f"{total:,.2f}", border=1, align="R")
                 pdf.set_y(current_y)
             else:
                 pdf.cell(col_widths[0], 6, desc, border=1)
@@ -800,12 +813,13 @@ def add_page_two_commercials(pdf, data):
             if len(desc_lines) > 1:
                 pdf.multi_cell(col_widths[0], 6, desc, border=1)
                 current_y = pdf.get_y()
+                row_height = max(current_y - start_y, desc_height)
                 pdf.set_xy(pdf.l_margin + col_widths[0], start_y)
-                pdf.cell(col_widths[1], desc_height, f"{basic_price:,.2f}", border=1, align="R")
-                pdf.cell(col_widths[2], desc_height, f"{gst_amount:,.2f}", border=1, align="R")
-                pdf.cell(col_widths[3], desc_height, f"{per_unit_price:,.2f}", border=1, align="R")
-                pdf.cell(col_widths[4], desc_height, f"{qty:.0f}", border=1, align="C")
-                pdf.cell(col_widths[5], desc_height, f"{total:,.2f}", border=1, align="R")
+                pdf.cell(col_widths[1], row_height, f"{basic_price:,.2f}", border=1, align="R")
+                pdf.cell(col_widths[2], row_height, f"{gst_amount:,.2f}", border=1, align="R")
+                pdf.cell(col_widths[3], row_height, f"{per_unit_price:,.2f}", border=1, align="R")
+                pdf.cell(col_widths[4], row_height, f"{qty:.0f}", border=1, align="C")
+                pdf.cell(col_widths[5], row_height, f"{total:,.2f}", border=1, align="R")
                 pdf.set_y(current_y)
             else:
                 pdf.cell(col_widths[0], 6, desc, border=1)
@@ -815,6 +829,12 @@ def add_page_two_commercials(pdf, data):
                 pdf.cell(col_widths[4], 6, f"{qty:.0f}", border=1, align="C")
                 pdf.cell(col_widths[5], 6, f"{total:,.2f}", border=1, align="R")
                 pdf.ln()
+
+    # Keep Round Off + Final Amount rows together on the same page
+    if pdf.get_y() + 14 > max_content_y:
+        pdf.add_page()
+        pdf.set_y(30)
+        draw_table_header()
 
     # Round Off Row WITH COMMA FORMATTING
     round_off = data.get('round_off', 0.0)
@@ -830,12 +850,10 @@ def add_page_two_commercials(pdf, data):
     pdf.set_font(pdf.default_font, "B", 10)
     pdf.cell(summary_width, 7, "Final Amount to be Paid", border=1, align="R")
     pdf.cell(last_col_width, 7, f"{grand_total:,.2f}", border=1, align="R")
-    pdf.ln(15)
+    pdf.ln(10)
 
     # --- Enhanced Box for Terms & Conditions and Bank Details ---
-    pdf.set_font(pdf.default_font, "", 9)
-
-    # Terms & Conditions with ALL terms in bold
+    # Terms & Conditions with first 6 terms in bold
     price_validity = data.get('price_validity', '10 days from Quotation date')
     terms = [
         ("1. Above charges are Inclusive of GST.", ""),
@@ -866,104 +884,134 @@ def add_page_two_commercials(pdf, data):
         ("PAN No", "ANMPP4891R")
     ]
 
-    # Box dimensions and styling
-    x_start = pdf.get_x()
-    y_start = pdf.get_y()
-    page_width = pdf.w - 1.6 * pdf.l_margin
-    col1_width = page_width * 0.62  # 60% for Terms
-    col2_width = page_width * 0.38  # 40% for Bank Details
+    # Box dimensions aligned with the commercials table
+    box_width = sum(col_widths)
+    col1_width = box_width * 0.62  # 62% for Terms
+    col2_width = box_width * 0.38  # 38% for Bank Details
     padding = 2.5
     line_height = 4
-    section_spacing = 2
+    header_height_box = 6
 
-    # Calculate required height for both columns
-    def calculate_column_height(items, col_width):
-        height = 0
-        for label, value in items:
-            if value:  # If there's a value part
-                text = f"{label}{value}"
-            else:
-                text = label
-            lines = pdf.multi_cell(col_width - 2*padding, line_height, text, split_only=True)
-            height += len(lines) * line_height + section_spacing
-        return height + 3*padding  # Add padding
-
-    terms_height = calculate_column_height(terms, col1_width)
-
-    # Calculate bank details height WITHOUT signature section
-    bank_items_height = calculate_column_height(bank_info, col2_width)
-    signature_height = 35  # Estimated height for signature section
-    
-    # Use the maximum height between terms and bank items + signature
-    box_height = max(terms_height, bank_items_height + signature_height)
-
-    # Draw the main box
-    pdf.rect(x_start, y_start, page_width, box_height)
-
-    # Draw vertical separator line
-    pdf.line(x_start + col1_width, y_start, x_start + col1_width, y_start + box_height)
-
-    # Add section headers
-    pdf.set_font(pdf.default_font, "B", 12)
-
-    # Terms & Conditions header
-    pdf.set_xy(x_start + padding, y_start + padding)
-    pdf.cell(col1_width - 2*padding, 5, "Terms & Conditions:", ln=True)
-
-    # Terms content - INSIDE THE BOX
-    terms_y = pdf.get_y()
+    # Measure Terms column height using exact drawing fonts/widths
+    terms_content_height = 0
     for i, (label, value) in enumerate(terms):
-        pdf.set_xy(x_start + padding, terms_y)
-        
-        if i < 6:  # First 6 terms - ALL BOLD
+        if i < 6:
             pdf.set_font(pdf.default_font, "B", 10)
-            pdf.multi_cell(col1_width - 2*padding, line_height, label)
-            
-        elif value:  # Terms 7-13 with mixed formatting (label + bold value)
-            # Write the regular font part
+            lines = pdf.multi_cell(col1_width - 2*padding, line_height, label, split_only=True)
+        elif value:
             pdf.set_font(pdf.default_font, "", 10)
-            pdf.cell(pdf.get_string_width(label), line_height, label, ln=0)
-            
-            # Write the bold part
+            label_w = pdf.get_string_width(label)
             pdf.set_font(pdf.default_font, "B", 10)
-            remaining_width = col1_width - 2*padding - pdf.get_string_width(label)
+            remaining_width = col1_width - 2*padding - label_w
+            lines = pdf.multi_cell(remaining_width, line_height, value, split_only=True)
+        else:
+            pdf.set_font(pdf.default_font, "", 10)
+            lines = pdf.multi_cell(col1_width - 2*padding, line_height, label, split_only=True)
+        terms_content_height += max(len(lines), 1) * line_height
+
+    # Measure Bank Details column height using exact drawing fonts/widths
+    bank_items_height = 0
+    for label, value in bank_info:
+        pdf.set_font(pdf.default_font, "", 10)
+        label_text = f"{label}: "
+        label_w = pdf.get_string_width(label_text)
+        pdf.set_font(pdf.default_font, "B", 10)
+        remaining_width = col2_width - 2*padding - label_w
+        lines = pdf.multi_cell(remaining_width, line_height, value, split_only=True)
+        bank_items_height += max(len(lines), 1) * line_height
+
+    # Exact signature height: Yours Truly (5) + For CM INFOTECH (5) + stamp area (22 or 8) + 4 lines x 4 (16)
+    has_stamp = bool(data.get('stamp_path') and os.path.exists(data['stamp_path']))
+    signature_height = 5 + 5 + (22 if has_stamp else 8) + 16
+    bank_signature_gap = 6
+
+    terms_height = padding + header_height_box + terms_content_height + padding
+    bank_total_height = padding + header_height_box + bank_items_height + bank_signature_gap + signature_height + padding
+    box_height = max(terms_height, bank_total_height)
+
+    # Start the box on a new page if it won't fit cleanly above the footer
+    if pdf.get_y() + box_height > max_content_y:
+        pdf.add_page()
+        pdf.set_y(30)
+
+    x_start = pdf.l_margin
+    y_start = pdf.get_y()
+
+    # Disable auto page break while drawing the pre-measured box so no line spills onto a blank page
+    prev_auto_pb = pdf.auto_page_break
+    prev_b_margin = pdf.b_margin
+    pdf.set_auto_page_break(False)
+    try:
+        # Draw the main box
+        pdf.rect(x_start, y_start, box_width, box_height)
+
+        # Draw vertical separator line
+        pdf.line(x_start + col1_width, y_start, x_start + col1_width, y_start + box_height)
+
+        # Terms & Conditions header
+        pdf.set_font(pdf.default_font, "B", 12)
+        pdf.set_text_color(0, 0, 0)
+        pdf.set_xy(x_start + padding, y_start + padding)
+        pdf.cell(col1_width - 2*padding, 5, "Terms & Conditions:", ln=True)
+
+        # Terms content - INSIDE THE BOX
+        terms_y = y_start + padding + header_height_box
+        for i, (label, value) in enumerate(terms):
+            pdf.set_xy(x_start + padding, terms_y)
+            
+            if i < 6:  # First 6 terms - ALL BOLD
+                pdf.set_font(pdf.default_font, "B", 10)
+                pdf.multi_cell(col1_width - 2*padding, line_height, label)
+                
+            elif value:  # Terms 7-13 with mixed formatting (label + bold value)
+                # Write the regular font part
+                pdf.set_font(pdf.default_font, "", 10)
+                label_w = pdf.get_string_width(label)
+                pdf.cell(label_w, line_height, label, ln=0)
+                
+                # Write the bold part
+                pdf.set_font(pdf.default_font, "B", 10)
+                remaining_width = col1_width - 2*padding - label_w
+                pdf.multi_cell(remaining_width, line_height, value)
+                
+                # Reset to regular font
+                pdf.set_font(pdf.default_font, "", 10)
+            else:
+                # Regular terms without special formatting
+                pdf.set_font(pdf.default_font, "", 10)
+                pdf.multi_cell(col1_width - 2*padding, line_height, label)
+            
+            terms_y = pdf.get_y()
+
+        # Bank Details header - INSIDE THE BOX
+        pdf.set_font(pdf.default_font, "B", 12)
+        pdf.set_text_color(0, 0, 0)
+        pdf.set_xy(x_start + col1_width + padding, y_start + padding)
+        pdf.cell(col2_width - 2*padding, 5, "Bank Details:", ln=True)
+
+        # Bank details content - INSIDE THE BOX
+        bank_y = y_start + padding + header_height_box
+        for label, value in bank_info:
+            pdf.set_xy(x_start + col1_width + padding, bank_y)
+            
+            # Write label in regular font
+            pdf.set_font(pdf.default_font, "", 10)
+            label_text = f"{label}: "
+            label_w = pdf.get_string_width(label_text)
+            pdf.cell(label_w, line_height, label_text, ln=0)
+            
+            # Write value in BOLD font
+            pdf.set_font(pdf.default_font, "B", 10)
+            remaining_width = col2_width - 2*padding - label_w
             pdf.multi_cell(remaining_width, line_height, value)
             
-            # Reset to regular font
-            pdf.set_font(pdf.default_font, "", 10)
-        else:
-            # Regular terms without special formatting
-            pdf.multi_cell(col1_width - 2*padding, line_height, label)
-        
-        terms_y = pdf.get_y()
+            bank_y = pdf.get_y()
 
-    # Bank Details header - INSIDE THE BOX
-    pdf.set_font(pdf.default_font, "B", 12)
-    pdf.set_xy(x_start + col1_width + padding, y_start + padding)
-    pdf.cell(col2_width - 2*padding, 5, "Bank Details:", ln=True)
-    pdf.set_font(pdf.default_font, "", 12)  # Set to regular for labels
-
-    # Bank details content - INSIDE THE BOX
-    bank_y = pdf.get_y()
-    for label, value in bank_info:
-        pdf.set_xy(x_start + col1_width + padding, bank_y)
-        
-        # Write label in regular font
-        pdf.set_font(pdf.default_font, "", 10)
-        pdf.cell(pdf.get_string_width(f"{label}: "), line_height, f"{label}: ", ln=0)
-        
-        # Write value in BOLD font
-        pdf.set_font(pdf.default_font, "B", 10)
-        remaining_width = col2_width - 2*padding - pdf.get_string_width(f"{label}: ")
-        pdf.multi_cell(remaining_width, line_height, value)
-        
-        bank_y = pdf.get_y()
-
-        # --- Signature Block INSIDE BANK DETAILS BOX - POSITIONED NEAR BOTTOM ---
-        # Calculate position to place signature near bottom of the box
-        signature_start_y = y_start + box_height - signature_height - 15
+        # --- Signature Block INSIDE BANK DETAILS BOX (drawn ONCE, after all bank details) ---
+        signature_start_y = y_start + box_height - padding - signature_height
 
         pdf.set_font(pdf.default_font, "B", 10)
+        pdf.set_text_color(0, 0, 0)
         pdf.set_xy(x_start + col1_width + padding, signature_start_y)
         pdf.cell(col2_width - 2*padding, 5, "Yours Truly,", ln=True)
 
@@ -975,14 +1023,14 @@ def add_page_two_commercials(pdf, data):
         sales_person_info = SALES_PERSON_MAPPING.get(sales_person_code, SALES_PERSON_MAPPING['DP'])
 
         # Add stamp between "For CM INFOTECH" and sales person name
-        if data.get('stamp_path') and os.path.exists(data['stamp_path']):
+        if has_stamp:
             try:
-                # Position stamp centered between "For CM INFOTECH" and sales person name
+                # Position stamp below "For CM INFOTECH"
                 stamp_y = pdf.get_y() + 2  # Small space after "For CM INFOTECH"
-                stamp_x = x_start + col1_width + padding  # Center the stamp
+                stamp_x = x_start + col1_width + padding
                 pdf.image(data['stamp_path'], x=stamp_x, y=stamp_y, w=20)
                 # Move cursor down after stamp
-                pdf.set_y(stamp_y + 20)  # Space for stamp + some padding
+                pdf.set_y(stamp_y + 20)
             except:
                 pdf.set_y(pdf.get_y() + 8)  # If stamp fails, add some space
         else:
@@ -995,30 +1043,34 @@ def add_page_two_commercials(pdf, data):
 
         # DYNAMIC DESIGNATION - Shows different designation based on sales person selected
         pdf.set_xy(x_start + col1_width + padding, pdf.get_y())
-        pdf.cell(col2_width - 2*padding, 4, sales_person_info["designation"], ln=True)  # Changed from hardcoded "Inside Sales Executive"
+        pdf.cell(col2_width - 2*padding, 4, sales_person_info["designation"], ln=True)
 
         # Clickable email in signature
         pdf.set_font(pdf.default_font, "", 9)
         pdf.set_text_color(0, 0, 0)
         pdf.set_xy(x_start + col1_width + padding, pdf.get_y())
         label = "Email: "
-        pdf.cell(pdf.get_string_width(label), 4, label, ln=0)
+        label_w = pdf.get_string_width(label)
+        pdf.cell(label_w, 4, label, ln=0)
         pdf.set_font(pdf.default_font, "U", 9)
         pdf.set_text_color(0, 0, 255)
-        pdf.cell(col2_width - 2*padding - pdf.get_string_width(label), 4, sales_person_info["email"], 
-                ln=True, link=f"mailto:{sales_person_info['email']}")
+        pdf.cell(col2_width - 2*padding - label_w, 4, sales_person_info["email"],
+                 ln=True, link=f"mailto:{sales_person_info['email']}")
 
         # Clickable phone in signature
         pdf.set_text_color(0, 0, 0)
         pdf.set_font(pdf.default_font, "", 9)
         pdf.set_xy(x_start + col1_width + padding, pdf.get_y())
         label = "Mobile: "
-        pdf.cell(pdf.get_string_width(label), 4, label, ln=0)
+        label_w = pdf.get_string_width(label)
+        pdf.cell(label_w, 4, label, ln=0)
         pdf.set_font(pdf.default_font, "U", 9)
         pdf.set_text_color(0, 0, 255)
-        pdf.cell(col2_width - 2*padding - pdf.get_string_width(label), 4, sales_person_info["mobile"], 
-                ln=True, link=f"tel:{sales_person_info['mobile'].replace(' ', '').replace('+', '')}")
+        pdf.cell(col2_width - 2*padding - label_w, 4, sales_person_info["mobile"],
+                 ln=True, link=f"tel:{sales_person_info['mobile'].replace(' ', '').replace('+', '')}")
         pdf.set_text_color(0, 0, 0)
+    finally:
+        pdf.set_auto_page_break(prev_auto_pb, margin=prev_b_margin)
 
     # Move cursor below the box
     pdf.set_xy(x_start, y_start + box_height + 10)

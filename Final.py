@@ -65,6 +65,7 @@ SALES_PERSON_MAPPING = {
     "CP": {"name": "Chirag Prajapati", "email": "chirag@cminfotech.com", "mobile": "+91 87339 15721","designation": "Founder"},
     "HP": {"name": "Hiral Patel", "email": "hiral@cminfotech.com", "mobile": "+91 95581 15721","designation": "Inside Sales Executive"},
     "KP": {"name": "Khushi Patel", "email": "khushi@cminfotech.com", "mobile": "+91 97241 15721","designation": "Inside Sales Executive"},
+    "JL": {"name": "Jayesh Limbachiya", "email": " jayesh@cminfotech.com", "mobile": "+91 70961 15721","designation": "Sales Manager"},
     "DP": {"name": "Digvijaysinh Parmar", "email": "digvijay@cminfotech.com", "mobile": "+91 87992 65721","designation": "Business Development Manager"}
 }
 
@@ -2228,15 +2229,28 @@ def create_po_pdf(po_data, logo_path = "logo_final.jpg"):
 
     pdf.ln(2)
 #  --- Products Table ---
-    col_widths = [65, 22, 30, 25, 15, 22]
+    col_widths = [51, 27, 30, 27, 15, 30]  # Total = 180mm (exact printable width)
     headers = ["Product", "Basic", "GST TAX @ 18%", "Per Unit Price", "Qty.", "Total"]
+    table_font_size = 12
+
+    def draw_fitted_cell(width, height, text, style="", align="R", border=1, fill=False, base_size=table_font_size, min_size=6.5):
+        """Render a cell, automatically shrinking font size if text is wider than the cell."""
+        size = base_size
+        pdf.set_font(pdf.default_font, style, size)
+        usable_w = max(width - 2.0, 1.0)
+        while size > min_size and pdf.get_string_width(text) > usable_w:
+            size -= 0.5
+            pdf.set_font(pdf.default_font, style, size)
+        pdf.cell(width, height, text, border=border, align=align, fill=fill)
+        pdf.set_font(pdf.default_font, style, base_size)
+
     pdf.set_fill_color(220, 220, 220)
-    pdf.set_font(pdf.default_font, "B", 12)
+    pdf.set_font(pdf.default_font, "B", table_font_size)
     for h, w in zip(headers, col_widths):
-        pdf.cell(w, 6, pdf.sanitize_text(h), border=1, align="C", fill=True)
+        draw_fitted_cell(w, 7, pdf.sanitize_text(h), style="B", align="C", fill=True)
     pdf.ln()
 
-    pdf.set_font(pdf.default_font, "", 12)
+    pdf.set_font(pdf.default_font, "", table_font_size)
     line_height = 5
 
     # Calculate total from all products
@@ -2258,32 +2272,34 @@ def create_po_pdf(po_data, logo_path = "logo_final.jpg"):
         total = per_unit_price * p["qty"]
         name = pdf.sanitize_text(p["name"])
 
-        num_lines = pdf.multi_cell(col_widths[0], line_height, name, border=0, split_only=True)
+        pdf.set_font(pdf.default_font, "", table_font_size)
+        num_lines = pdf.multi_cell(col_widths[0], line_height, name, border=0, align="L", split_only=True)
         max_lines = max(len(num_lines), 1)
         row_height = line_height * max_lines
 
         x_start = pdf.get_x()
         y_start = pdf.get_y()
 
-        pdf.multi_cell(col_widths[0], line_height, name, border=1)
+        pdf.multi_cell(col_widths[0], line_height, name, border=1, align="L")
+        actual_row_height = max(pdf.get_y() - y_start, row_height)
         pdf.set_xy(x_start + col_widths[0], y_start)
-        pdf.cell(col_widths[1], row_height, f"{p['basic']:,.2f}", border=1, align="R")  # Added comma formatting
-        pdf.cell(col_widths[2], row_height, f"{gst_amt:,.2f}", border=1, align="R")    # Added comma formatting
-        pdf.cell(col_widths[3], row_height, f"{per_unit_price:,.2f}", border=1, align="R")  # Added comma formatting
-        pdf.cell(col_widths[4], row_height, f"{p['qty']:.2f}", border=1, align="C")
-        pdf.cell(col_widths[5], row_height, f"{total:,.2f}", border=1, align="R")      # Added comma formatting
-        pdf.ln(row_height)
+        draw_fitted_cell(col_widths[1], actual_row_height, f"{p['basic']:,.2f}", style="", align="R")
+        draw_fitted_cell(col_widths[2], actual_row_height, f"{gst_amt:,.2f}", style="", align="R")
+        draw_fitted_cell(col_widths[3], actual_row_height, f"{per_unit_price:,.2f}", style="", align="R")
+        draw_fitted_cell(col_widths[4], actual_row_height, f"{p['qty']:.2f}", style="", align="C")
+        draw_fitted_cell(col_widths[5], actual_row_height, f"{total:,.2f}", style="", align="R")
+        pdf.set_xy(x_start, y_start + actual_row_height)
 
     # Round Off Row WITH COMMA FORMATTING
-    pdf.set_font(pdf.default_font, "B", 12)
-    pdf.cell(sum(col_widths[:-1]), 6, "Round Off", border=1, align="R")
-    pdf.cell(col_widths[5], 6, f"{round_off:,.2f}", border=1, align="R")  # Added comma formatting
+    pdf.set_font(pdf.default_font, "B", table_font_size)
+    pdf.cell(sum(col_widths[:-1]), 7, "Round Off", border=1, align="R")
+    draw_fitted_cell(col_widths[5], 7, f"{round_off:,.2f}", style="B", align="R")
     pdf.ln()
 
     # Grand Total Row WITH COMMA FORMATTING
-    pdf.set_font(pdf.default_font, "B", 12)
-    pdf.cell(sum(col_widths[:-1]), 6, "Final Amount to be Paid", border=1, align="R")
-    pdf.cell(col_widths[5], 6, f"{rounded_total:,.2f}", border=1, align="R")  # Added comma formatting
+    pdf.set_font(pdf.default_font, "B", table_font_size)
+    pdf.cell(sum(col_widths[:-1]), 7, "Final Amount to be Paid", border=1, align="R")
+    draw_fitted_cell(col_widths[5], 7, f"{rounded_total:,.2f}", style="B", align="R")
     pdf.ln(4)
 
     # --- Amount in Words ---

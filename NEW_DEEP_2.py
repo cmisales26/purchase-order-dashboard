@@ -2228,11 +2228,11 @@ def create_po_pdf(po_data, logo_path = "logo_final.jpg"):
 
     pdf.ln(2)
 #  --- Products Table ---
-    col_widths = [52, 27, 29, 27, 15, 30]  # Total = 180mm (exact printable width)
+    col_widths = [51, 27, 30, 27, 15, 30]  # Total = 180mm (exact printable width)
     headers = ["Product", "Basic", "GST TAX @ 18%", "Per Unit Price", "Qty.", "Total"]
-    table_font_size = 10
+    table_font_size = 12
 
-    def draw_fitted_cell(width, height, text, style="", align="R", border=1, base_size=table_font_size, min_size=6.5):
+    def draw_fitted_cell(width, height, text, style="", align="R", border=1, fill=False, base_size=table_font_size, min_size=6.5):
         """Render a cell, automatically shrinking font size if text is wider than the cell."""
         size = base_size
         pdf.set_font(pdf.default_font, style, size)
@@ -2240,13 +2240,13 @@ def create_po_pdf(po_data, logo_path = "logo_final.jpg"):
         while size > min_size and pdf.get_string_width(text) > usable_w:
             size -= 0.5
             pdf.set_font(pdf.default_font, style, size)
-        pdf.cell(width, height, text, border=border, align=align)
+        pdf.cell(width, height, text, border=border, align=align, fill=fill)
         pdf.set_font(pdf.default_font, style, base_size)
 
     pdf.set_fill_color(220, 220, 220)
     pdf.set_font(pdf.default_font, "B", table_font_size)
     for h, w in zip(headers, col_widths):
-        pdf.cell(w, 7, pdf.sanitize_text(h), border=1, align="C", fill=True)
+        draw_fitted_cell(w, 7, pdf.sanitize_text(h), style="B", align="C", fill=True)
     pdf.ln()
 
     pdf.set_font(pdf.default_font, "", table_font_size)
